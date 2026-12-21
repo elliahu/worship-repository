@@ -21,6 +21,6 @@
 {#if sequence.length > 0}
     <h1 class="text-md pt-1 pb-1">Sequence</h1>
     {#each sequence as element}
-        <p>{element}</p>
+        <p>{element.label}</p>
     {/each}
 {/if}
