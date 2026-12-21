@@ -21,7 +21,7 @@
 
 <Popover.Root>
     <Popover.Trigger
-        class={buttonVariants({ variant: "ghost", size: "icon" })}
+        class={buttonVariants({ variant: "ghost", size: "icon", class: "size-10 md:size-8" })}
         aria-label="Song details"
         title="Song details"
     >

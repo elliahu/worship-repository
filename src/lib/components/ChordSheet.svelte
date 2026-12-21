@@ -8,6 +8,8 @@
         Printer,
         FileMusic,
         File,
+        Columns2,
+        Ellipsis,
     } from "lucide-svelte";
     import { parseChordSheet, transposeChordSheet } from "$lib/chordParser";
     import * as Alert from "$lib/components/ui/alert/index.js";
@@ -19,6 +21,7 @@
     import ToolbarButton from "./ToolbarButton.svelte";
     import ToolbarDivider from "./ToolbarDivider.svelte";
     import AutoScroll from "./AutoScroll.svelte";
+    import WakeLock from "./WakeLock.svelte";
 
     // Esc leaves fullscreen, F toggles it, H toggles chords
     onMount(() => {
@@ -50,6 +53,7 @@
         sequence = [],
         showChords = $bindable(true),
         controls,
+        extras,
     }: {
         title: string;
         author?: string;
@@ -59,8 +63,9 @@
         sections?: ArrangementSection[];
         sequence?: SequenceElement[];
         showChords?: boolean;
-        // song-specific toolbar items (arrangement, key, info, attachments)
+        // song-specific toolbar items: controls stay visible on mobile, extras go behind "more"
         controls?: Snippet;
+        extras?: Snippet;
     } = $props();
 
     let parsedLines = $derived(
@@ -76,64 +81,85 @@
     let selectedFormat = $state("pretty");
     let isFullscreen = $state(false);
     let card = $state<HTMLElement | null>(null);
+    let moreOpen = $state(false);
+    let twoColumns = $state(true);
 </script>
 
 <div
     bind:this={card}
-    class={`print-content w-full p-4 md:p-6 bg-card text-card-foreground rounded-xl shadow-sm border border-border font-sans transition-all duration-200
+    class={`print-content p-4 md:p-6 bg-card text-card-foreground font-sans transition-all duration-200
     ${
         isFullscreen
-            ? "fixed inset-0 z-50 w-screen h-screen overflow-auto rounded-none"
-            : ""
+            ? "fixed inset-0 z-50 w-screen h-screen overflow-auto"
+            : "-m-5 md:m-0 md:rounded-xl md:shadow-sm md:border border-border"
     }
     print:shadow-none print:border-none print:p-0 print:bg-white print:text-black`}
 >
     <SongHeader {title} {author} />
 
+    <WakeLock />
+
     <div
         class="flex flex-wrap items-center gap-1 mb-6 p-1 rounded-lg border border-border bg-muted/50 sticky top-0 backdrop-blur-sm z-10 print:hidden"
     >
-        {#if controls}
-            {@render controls()}
-            <ToolbarDivider />
-        {/if}
-
-        <SongFormatSelector
-            options={formatOptions}
-            bind:value={selectedFormat}
-        />
-
+        {@render controls?.()}
         <ToolbarDivider />
-
-        <Transposer bind:value={transposedSemitones} />
-
-        <ToolbarDivider />
-
-        <ToolbarButton
-            label={`${showChords ? "Hide" : "Show"} chords (H)`}
-            onclick={() => (showChords = !showChords)}
-        >
-            {#if showChords}<FileMusic strokeWidth={1} />{:else}<File
-                    strokeWidth={1}
-                />{/if}
-        </ToolbarButton>
-        <ToolbarDivider />
-
         <AutoScroll element={isFullscreen ? card : null} />
-
-        <ToolbarDivider />
-
         <ToolbarButton
-            label={`${isFullscreen ? "Minimize" : "Go fullscreen"} (F)`}
-            onclick={() => (isFullscreen = !isFullscreen)}
+            class="md:hidden ml-auto"
+            label={moreOpen ? "Fewer options" : "More options"}
+            onclick={() => (moreOpen = !moreOpen)}
         >
-            {#if isFullscreen}<Minimize strokeWidth={1} />{:else}<Maximize
-                    strokeWidth={1}
-                />{/if}
+            <Ellipsis strokeWidth={1} />
         </ToolbarButton>
-        <ToolbarButton label="Print this" onclick={() => window.print()}>
-            <Printer strokeWidth={1} />
-        </ToolbarButton>
+
+        <!-- on mobile a collapsible second row, on desktop part of the toolbar -->
+        <div
+            class={`${moreOpen ? "flex" : "hidden"} w-full flex-wrap items-center gap-1 md:contents`}
+        >
+            {#if extras}
+                {@render extras()}
+                <ToolbarDivider />
+            {/if}
+
+            <SongFormatSelector
+                options={formatOptions}
+                bind:value={selectedFormat}
+            />
+
+            <ToolbarDivider />
+
+            <Transposer bind:value={transposedSemitones} />
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+                label={`${showChords ? "Hide" : "Show"} chords (H)`}
+                onclick={() => (showChords = !showChords)}
+            >
+                {#if showChords}<FileMusic strokeWidth={1} />{:else}<File
+                        strokeWidth={1}
+                    />{/if}
+            </ToolbarButton>
+            <ToolbarButton
+                class="hidden md:inline-flex"
+                label={twoColumns ? "One column" : "Two columns"}
+                onclick={() => (twoColumns = !twoColumns)}
+            >
+                <Columns2 strokeWidth={twoColumns ? 2 : 1} />
+            </ToolbarButton>
+            <ToolbarButton
+                label={`${isFullscreen ? "Minimize" : "Go fullscreen"} (F)`}
+                onclick={() => (isFullscreen = !isFullscreen)}
+            >
+                {#if isFullscreen}<Minimize strokeWidth={1} />{:else}<Maximize
+                        strokeWidth={1}
+                    />{/if}
+            </ToolbarButton>
+            <ToolbarButton label="Print this" onclick={() => window.print()}>
+                <Printer strokeWidth={1} />
+            </ToolbarButton>
+        </div>
     </div>
 
     {#if selectedFormat === "sections"}
@@ -143,19 +169,19 @@
             No chord chart for this arrangement.
         </p>
     {:else if selectedFormat === "pretty"}
-        <div class="print-area mt-8">
+        <div class="print-area mt-8 {twoColumns ? 'md:columns-2 md:gap-12' : ''}">
             {#each parsedLines as line}
                 {#if line.type === "empty"}
                     <div class="h-6"></div>
                 {:else if line.type === "header"}
                     <h3
-                        class="font-bold text-lg text-muted-foreground mt-6 mb-2 uppercase tracking-wide border-b border-border/50 pb-1 print:text-black print:border-black/20"
+                        class="break-after-avoid font-bold text-lg text-muted-foreground mt-6 mb-2 uppercase tracking-wide border-b border-border/50 pb-1 print:text-black print:border-black/20"
                     >
                         {line.raw}
                     </h3>
                 {:else}
                     <div
-                        class="flex flex-wrap items-end mb-2 leading-snug relative print:break-inside-avoid"
+                        class="flex flex-wrap items-end mb-2 leading-snug relative break-inside-avoid"
                     >
                         {#each line.chunks as chunk}
                             <div class="flex flex-col whitespace-pre-wrap">
