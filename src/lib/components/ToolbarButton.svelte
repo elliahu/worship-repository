@@ -8,13 +8,15 @@
         label,
         onclick,
         children,
-    }: { label: string; onclick: () => void; children: Snippet } = $props();
+        class: className = "",
+    }: { label: string; onclick: () => void; children: Snippet; class?: string } =
+        $props();
 </script>
 
 <Tooltip.Root>
     <Tooltip.Trigger>
         {#snippet child({ props })}
-            <Button {...mergeProps(props, { onclick })} variant="ghost" size="icon" aria-label={label}>
+            <Button {...mergeProps(props, { onclick })} variant="ghost" size="icon" class="size-10 md:size-8 {className}" aria-label={label}>
                 {@render children()}
             </Button>
         {/snippet}

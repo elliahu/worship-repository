@@ -10,7 +10,7 @@
 
 <Popover.Root>
     <Popover.Trigger
-        class={buttonVariants({ variant: "ghost", size: "default" })}
+        class={buttonVariants({ variant: "ghost", size: "default", class: "h-10 md:h-8" })}
         aria-label="Attachments"
         title="Attachments"
     >

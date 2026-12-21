@@ -17,8 +17,8 @@
 </script>
 
 <Select.Root type="single" bind:value name="selectedArrangement">
-    <Select.Trigger>
-        {triggerLabel}
+    <Select.Trigger class="max-w-28 md:max-w-none">
+        <span class="truncate">{triggerLabel}</span>
     </Select.Trigger>
     <Select.Content>
         <Select.Group>

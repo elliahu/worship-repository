@@ -150,6 +150,8 @@
                 />
                 <SongKeySelector keys={selectedArr?.keys ?? []} bind:value={selectedKey} />
             {/if}
+        {/snippet}
+        {#snippet extras()}
             <SongInfoPopover song={s} arrangement={selectedArr} />
             {#if selectedArr?.attachments?.length}
                 <SongAttachments attachments={selectedArr.attachments} />
