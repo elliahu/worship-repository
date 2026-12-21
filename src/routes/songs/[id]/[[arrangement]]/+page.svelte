@@ -1,23 +1,17 @@
 <script lang="ts">
     import { getSongDetail } from "$lib/api";
 
-    import * as Card from "$lib/components/ui/card";
     import * as Alert from "$lib/components/ui/alert";
     import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
     import type { Song } from "$lib/types";
-    import SongBasicInfo from "$lib/components/SongBasicInfo.svelte";
-    import SongHeader from "$lib/components/SongHeader.svelte";
-    import SongArrangementDetails from "$lib/components/SongArrangementDetails.svelte";
     import SongArrangementSelector from "$lib/components/SongArrangementSelector.svelte";
-    import SongViewSelector from "$lib/components/SongViewSelector.svelte";
-    import SongDetailSkeleton from "$lib/components/SongDetailSkeleton.svelte";
-    import * as Item from "$lib/components/ui/item/index.js";
-    import SongChordChart from "$lib/components/SongChordChart.svelte";
-    import SongSections from "$lib/components/SongSections.svelte";
+    import SongKeySelector from "$lib/components/SongKeySelector.svelte";
+    import SongInfoPopover from "$lib/components/SongInfoPopover.svelte";
     import SongAttachments from "$lib/components/SongAttachments.svelte";
+    import SongDetailSkeleton from "$lib/components/SongDetailSkeleton.svelte";
+    import ChordSheet from "$lib/components/ChordSheet.svelte";
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
-    import SongKeySelector from "$lib/components/SongKeySelector.svelte";
     import { getSemitoneDifference } from "$lib/chordParser";
 
     // Id is required
@@ -34,7 +28,6 @@
     let loading = $state(true);
     let error = $state<string | null>(null);
     let selectedArrangement = $state<string | undefined>(undefined);
-    let selectedView = $state<string>("chordchart");
     let selectedKey = $state<string | undefined>(undefined);
 
     $effect(() => {
@@ -133,73 +126,34 @@
         <Alert.Title>{error}</Alert.Title>
     </Alert.Root>
 {:else if song}
-    <!-- Header -->
-    <SongHeader title={song.title ?? "Untitled song"} author={song.author} />
+    {@const s = song}
+    {@const selectedArr = song.arrangements?.find((a) => a.id === selectedArrangement)}
+    {@const selectKey = selectedArr?.keys?.find((k) => k.id === selectedKey)}
+    {@const originalKey = selectedArr?.chord_chart_key}
 
-    <!-- Metadata -->
-    <SongBasicInfo
-        info={{
-            ccli: song.ccli_number,
-            copyright: song.copyright,
-            last_scheduled: song.last_scheduled_at,
-        }}
-    />
-
-    <!-- Arrangements-->
-    <Item.Root variant="outline">
-        <Item.Content>
-            <h1 class="text-xl pb-3">Arrangement</h1>
-            {#if song.arrangements && song.arrangements.length > 0}
-                <div class="flex flex-wrap">
-                    <SongArrangementSelector
-                        arrangements={song.arrangements}
-                        bind:value={selectedArrangement}
-                    />
-                    <SongKeySelector keys={song.arrangements?.find((a) => a.id == selectedArrangement)?.keys ?? []} bind:value={selectedKey} />
-                    <SongViewSelector bind:value={selectedView} />
-                </div>
-
-                {@const selectedArr = song.arrangements.find(
-                    (a) => a.id === selectedArrangement,
-                )}
-
-                {#if selectedArr}
-                    <!-- Arrangement details -->
-                    <SongArrangementDetails arrangement={selectedArr} />
-                    <!-- Attachnemts -->
-                    {#if selectedArr.attachments}
-                        <SongAttachments
-                            attachments={selectedArr.attachments}
-                        />
-                    {/if}
-                {/if}
-
-                <!-- Chrodchart -->
-                {#if selectedView === "chordchart"}
-                    {#if selectedArr && selectedArr.chord_chart}
-
-                        {@const selectKey = selectedArr.keys?.find((k) => k.id === selectedKey)}
-                        {@const originalKey = selectedArr.chord_chart_key}
-
-                        <SongChordChart
-                            chordchart={selectedArr.chord_chart}
-                            lyricsOnly={selectedArr.lyrics ?? ""}
-                            transposedSemitones={originalKey && selectKey && selectKey.starting_key ? getSemitoneDifference(originalKey, selectKey.starting_key) : 0}
-                        />
-                    {/if}
-
-                <!-- Sections-->
-                {:else if selectedView === "sections"}
-                    {#if selectedArr && selectedArr.sections && selectedArr.sections.sections}
-                        <SongSections
-                            sections={selectedArr.sections.sections}
-                            sequence={selectedArr.sequence_full ?? []}
-                        />
-                    {/if}
-                {/if}
-            {:else}
-                <Card.Root>No arrangements available.</Card.Root>
+    <ChordSheet
+        title={song.title ?? "Untitled song"}
+        author={song.author}
+        songInput={selectedArr?.chord_chart ?? ""}
+        lyricsOnly={selectedArr?.lyrics ?? ""}
+        sections={selectedArr?.sections?.sections}
+        sequence={selectedArr?.sequence_full}
+        transposedSemitones={originalKey && selectKey?.starting_key
+            ? getSemitoneDifference(originalKey, selectKey.starting_key)
+            : 0}
+    >
+        {#snippet controls()}
+            {#if s.arrangements?.length}
+                <SongArrangementSelector
+                    arrangements={s.arrangements}
+                    bind:value={selectedArrangement}
+                />
+                <SongKeySelector keys={selectedArr?.keys ?? []} bind:value={selectedKey} />
             {/if}
-        </Item.Content>
-    </Item.Root>
+            <SongInfoPopover song={s} arrangement={selectedArr} />
+            {#if selectedArr?.attachments?.length}
+                <SongAttachments attachments={selectedArr.attachments} />
+            {/if}
+        {/snippet}
+    </ChordSheet>
 {/if}

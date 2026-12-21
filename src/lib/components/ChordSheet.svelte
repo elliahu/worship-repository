@@ -1,19 +1,39 @@
 <script lang="ts">
-    import { Info, Maximize, Minimize, Plus } from "lucide-svelte";
+    import type { Snippet } from "svelte";
     import { onMount } from "svelte";
+    import {
+        Info,
+        Maximize,
+        Minimize,
+        Printer,
+        FileMusic,
+        File,
+    } from "lucide-svelte";
     import { parseChordSheet, transposeChordSheet } from "$lib/chordParser";
-    import * as Select from "$lib/components/ui/select/index.js";
     import * as Alert from "$lib/components/ui/alert/index.js";
-    import { Printer, Fullscreen, FileMusic, File } from "lucide-svelte";
-    import * as Tooltip from "$lib/components/ui/tooltip/index.js";
-    import * as Item from "$lib/components/ui/item/index.js";
-    import { Button } from "$lib/components/ui/button/index.js";
-    import Minus from "@lucide/svelte/icons/minus";
+    import type { ArrangementSection, SequenceElement } from "$lib/types";
+    import SongHeader from "./SongHeader.svelte";
+    import SongSections from "./SongSections.svelte";
+    import SongFormatSelector from "./SongFormatSelector.svelte";
+    import Transposer from "./Transposer.svelte";
+    import ToolbarButton from "./ToolbarButton.svelte";
+    import ToolbarDivider from "./ToolbarDivider.svelte";
+    import AutoScroll from "./AutoScroll.svelte";
 
-    // Esc to disable fullscreen
+    // Esc leaves fullscreen, F toggles it, H toggles chords
     onMount(() => {
         const handler = (e: KeyboardEvent) => {
             if (e.key === "Escape") isFullscreen = false;
+            if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (
+                (e.target as HTMLElement).closest(
+                    "input, textarea, select, [contenteditable]",
+                )
+            )
+                return;
+            const key = e.key.toLowerCase();
+            if (key === "f") isFullscreen = !isFullscreen;
+            if (key === "h") showChords = !showChords;
         };
 
         window.addEventListener("keydown", handler);
@@ -21,203 +41,108 @@
     });
 
     let {
+        title,
+        author,
         songInput,
         lyricsOnly,
         transposedSemitones,
+        sections = [],
+        sequence = [],
         showChords = $bindable(true),
+        controls,
     }: {
+        title: string;
+        author?: string;
         songInput: string;
         lyricsOnly: string;
         transposedSemitones: number;
-        showChords: boolean;
+        sections?: ArrangementSection[];
+        sequence?: SequenceElement[];
+        showChords?: boolean;
+        // song-specific toolbar items (arrangement, key, info, attachments)
+        controls?: Snippet;
     } = $props();
 
     let parsedLines = $derived(
         transposeChordSheet(parseChordSheet(songInput), transposedSemitones),
     );
 
-    const handlePrint = () => {
-        window.print();
-    };
-
-    const formatOptions = [
-        { label: "Pretty print", value: "pretty" },
+    const formatOptions = $derived([
+        { label: "Format", value: "pretty" },
         { label: "Don't format", value: "raw" },
-    ];
+        ...(sections.length ? [{ label: "Sections", value: "sections" }] : []),
+    ]);
 
     let selectedFormat = $state("pretty");
-
-    const triggerFormatOptionsContent = $derived(
-        formatOptions.find((f) => f.value === selectedFormat)?.label ??
-            "Select format",
-    );
-
     let isFullscreen = $state(false);
+    let card = $state<HTMLElement | null>(null);
 </script>
 
 <div
-    class={`print-content w-full max-w-3xl p-4 md:p-6 bg-card text-card-foreground rounded-xl shadow-sm border border-border font-sans transition-all duration-200
+    bind:this={card}
+    class={`print-content w-full p-4 md:p-6 bg-card text-card-foreground rounded-xl shadow-sm border border-border font-sans transition-all duration-200
     ${
         isFullscreen
-            ? "fixed inset-0 z-50 max-w-none w-screen h-screen overflow-auto rounded-none"
+            ? "fixed inset-0 z-50 w-screen h-screen overflow-auto rounded-none"
             : ""
     }
     print:shadow-none print:border-none print:p-0 print:bg-white print:text-black`}
 >
+    <SongHeader {title} {author} />
+
     <div
-        class="flex items-center gap-2 mb-6 pb-4 border-b border-border sticky top-0 bg-card/95 backdrop-blur-sm z-10 print:hidden"
+        class="flex flex-wrap items-center gap-1 mb-6 p-1 rounded-lg border border-border bg-muted/50 sticky top-0 backdrop-blur-sm z-10 print:hidden"
     >
-        <div
-            class="flex flex-wrap items-center gap-1 bg-muted/50 p-1 rounded-lg border border-border w-full"
+        {#if controls}
+            {@render controls()}
+            <ToolbarDivider />
+        {/if}
+
+        <SongFormatSelector
+            options={formatOptions}
+            bind:value={selectedFormat}
+        />
+
+        <ToolbarDivider />
+
+        <Transposer bind:value={transposedSemitones} />
+
+        <ToolbarDivider />
+
+        <ToolbarButton
+            label={`${showChords ? "Hide" : "Show"} chords (H)`}
+            onclick={() => (showChords = !showChords)}
         >
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    <Select.Root
-                        type="single"
-                        name="selectedFormat"
-                        bind:value={selectedFormat}
-                    >
-                        <Select.Trigger>
-                            {triggerFormatOptionsContent}
-                        </Select.Trigger>
-                        <Select.Content>
-                            <Select.Group>
-                                <Select.Label>Format</Select.Label>
-                                {#each formatOptions as format}
-                                    <Select.Item
-                                        value={format.value}
-                                        label={format.label}
-                                    >
-                                        {format.label}
-                                    </Select.Item>
-                                {/each}
-                            </Select.Group>
-                        </Select.Content>
-                    </Select.Root>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>
-                        Select how to display the song. Pretty print displays
-                        the song in more readable fashion, while dont't format
-                        displays original raw format.
-                    </p>
-                </Tooltip.Content>
-            </Tooltip.Root>
+            {#if showChords}<FileMusic strokeWidth={1} />{:else}<File
+                    strokeWidth={1}
+                />{/if}
+        </ToolbarButton>
+        <ToolbarDivider />
 
-            <!--Devider-->
-            <div class="w-[1px] h-4 bg-border mx-1"></div>
+        <AutoScroll element={isFullscreen ? card : null} />
 
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onclick={() => {
-                            transposedSemitones--;
-                        }}><Minus /></Button
-                    >
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>Transpose one semtone down</p>
-                </Tooltip.Content>
-            </Tooltip.Root>
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    <span class="mr-2 ml-2">{transposedSemitones}</span>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>Current transposition in number of semtiones</p>
-                </Tooltip.Content>
-            </Tooltip.Root>
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onclick={() => {
-                            transposedSemitones++;
-                        }}><Plus /></Button
-                    >
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>Transpose one semtone up</p>
-                </Tooltip.Content>
-            </Tooltip.Root>
+        <ToolbarDivider />
 
-            <!--Devider-->
-            <div class="w-[1px] h-4 bg-border mx-1"></div>
-
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    {#if showChords}
-                        <FileMusic
-                            onclick={() => (showChords = !showChords)}
-                            class="cursor-pointer"
-                            strokeWidth={1}
-                        />
-                    {:else}
-                        <File
-                            onclick={() => (showChords = !showChords)}
-                            class="cursor-pointer"
-                            strokeWidth={1}
-                        />
-                    {/if}
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>{showChords ? "Hide" : "Show"} chords</p>
-                </Tooltip.Content>
-            </Tooltip.Root>
-
-            <!--Devider-->
-            <div class="w-[1px] h-4 bg-border mx-1"></div>
-
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    {#if isFullscreen}
-                        <Minimize
-                            onclick={() => (isFullscreen = !isFullscreen)}
-                            class="cursor-pointer"
-                            strokeWidth={1}
-                        />
-                    {:else}
-                        <Maximize
-                            onclick={() => (isFullscreen = !isFullscreen)}
-                            class="cursor-pointer"
-                            strokeWidth={1}
-                        />
-                    {/if}
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>{isFullscreen ? "Minimize" : "Go fullscreen"}</p>
-                </Tooltip.Content>
-            </Tooltip.Root>
-
-            <!--Devider-->
-            <div class="w-[1px] h-4 bg-border mx-1"></div>
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    <Printer
-                        onclick={handlePrint}
-                        class="cursor-pointer"
-                        strokeWidth={1}
-                    />
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                    <p>Print this</p>
-                </Tooltip.Content>
-            </Tooltip.Root>
-        </div>
+        <ToolbarButton
+            label={`${isFullscreen ? "Minimize" : "Go fullscreen"} (F)`}
+            onclick={() => (isFullscreen = !isFullscreen)}
+        >
+            {#if isFullscreen}<Minimize strokeWidth={1} />{:else}<Maximize
+                    strokeWidth={1}
+                />{/if}
+        </ToolbarButton>
+        <ToolbarButton label="Print this" onclick={() => window.print()}>
+            <Printer strokeWidth={1} />
+        </ToolbarButton>
     </div>
 
-    {#if selectedFormat === "pretty"}
-        <Alert.Root>
-            <Info />
-            <Alert.Title>This feature is in testing and may break</Alert.Title>
-            <Alert.Description
-                >If the chords are displayed incorrectly, you can disable pretty
-                print in the toolbar above</Alert.Description
-            >
-        </Alert.Root>
+    {#if selectedFormat === "sections"}
+        <SongSections {sections} {sequence} />
+    {:else if !songInput}
+        <p class="text-muted-foreground">
+            No chord chart for this arrangement.
+        </p>
+    {:else if selectedFormat === "pretty"}
         <div class="print-area mt-8">
             {#each parsedLines as line}
                 {#if line.type === "empty"}

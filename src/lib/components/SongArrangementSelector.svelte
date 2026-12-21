@@ -17,7 +17,7 @@
 </script>
 
 <Select.Root type="single" bind:value name="selectedArrangement">
-    <Select.Trigger class="mr-1">
+    <Select.Trigger>
         {triggerLabel}
     </Select.Trigger>
     <Select.Content>
