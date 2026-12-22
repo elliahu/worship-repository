@@ -11,8 +11,9 @@ export interface LineData {
 
 // CHORD DETECTION
 
+// Suffix only allows real chord qualities, so words like "Chorus" or "Bridge" are not chords.
 const CHORD_TOKEN_RE =
-  /^[A-Ga-g][#b♯♭]?[A-Za-z0-9#b]*(\/[A-Ga-g][#b♯♭]?[A-Za-z0-9#b]*)?(\([A-Za-z0-9#b\/]+\))?$/;
+  /^[A-Ga-g][#b♯♭]?(?:maj|min|mi|m|M|dim|aug|sus|add|[0-9]|[#b♯♭+°ø-])*(\/(?:[A-Ga-g][#b♯♭]?|[0-9]+))?(\([A-Za-z0-9#b♯♭\/+-]+\))?$/;
 
 function isChordToken(token: string): boolean {
   return CHORD_TOKEN_RE.test(token);
@@ -262,8 +263,16 @@ function parseInlineChordLine(line: string): LineData {
   };
 }
 
-const HEADER_PATTERN =
-  /^(verse|chorus|bridge|intro|outro|pre-?chorus|post-?chorus|refrain|interlude|hook|coda|break|solo|tag|capo)\b/i;
+const SECTION_NAMES =
+  "verse|chorus|bridge|intro|outro|pre-?chorus|post-?chorus|refrain|interlude|hook|coda|break|solo|tag|capo";
+
+// A line that is only a section label ("Chorus", "Verse1", "Pre-Chorus 2", "Chorus x2:") is always a header.
+const SECTION_LABEL_RE = new RegExp(
+  `^(${SECTION_NAMES})\\s*\\d*\\s*(\\(?x\\s*\\d+\\)?)?:?$`,
+  "i",
+);
+
+const HEADER_PATTERN = new RegExp(`^(${SECTION_NAMES})\\b`, "i");
 
 function classifyPlainLine(line: string): LineData {
   const trimmed = line.trim();
@@ -315,6 +324,16 @@ export function parseChordSheet(input: string): LineData[] {
         raw: line,
       });
 
+      continue;
+    }
+
+    if (SECTION_LABEL_RE.test(trimmed)) {
+      flushPending();
+      result.push({
+        type: "header",
+        chunks: [{ chord: null, lyrics: line }],
+        raw: line,
+      });
       continue;
     }
 
