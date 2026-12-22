@@ -22,8 +22,9 @@
     import ToolbarDivider from "./ToolbarDivider.svelte";
     import AutoScroll from "./AutoScroll.svelte";
     import WakeLock from "./WakeLock.svelte";
+    import Metronome from "./Metronome.svelte";
 
-    // Esc leaves fullscreen, F toggles it, H toggles chords
+    // Esc leaves fullscreen, F toggles it, H toggles chords, C toggles columns, P prints
     onMount(() => {
         const handler = (e: KeyboardEvent) => {
             if (e.key === "Escape") isFullscreen = false;
@@ -37,6 +38,8 @@
             const key = e.key.toLowerCase();
             if (key === "f") isFullscreen = !isFullscreen;
             if (key === "h") showChords = !showChords;
+            if (key === "c") twoColumns = !twoColumns;
+            if (key === "p") window.print();
         };
 
         window.addEventListener("keydown", handler);
@@ -51,6 +54,9 @@
         transposedSemitones,
         sections = [],
         sequence = [],
+        bpm,
+        meter,
+        originalKey,
         showChords = $bindable(true),
         controls,
         extras,
@@ -62,6 +68,9 @@
         transposedSemitones: number;
         sections?: ArrangementSection[];
         sequence?: SequenceElement[];
+        bpm?: number;
+        meter?: string;
+        originalKey?: string;
         showChords?: boolean;
         // song-specific toolbar items: controls stay visible on mobile, extras go behind "more"
         controls?: Snippet;
@@ -122,14 +131,11 @@
                 <ToolbarDivider />
             {/if}
 
-            <SongFormatSelector
-                options={formatOptions}
-                bind:value={selectedFormat}
-            />
+            <Transposer bind:value={transposedSemitones} {originalKey} />
 
             <ToolbarDivider />
 
-            <Transposer bind:value={transposedSemitones} />
+            <Metronome {bpm} {meter} />
 
             <ToolbarDivider />
 
@@ -143,7 +149,7 @@
             </ToolbarButton>
             <ToolbarButton
                 class="hidden md:inline-flex"
-                label={twoColumns ? "One column" : "Two columns"}
+                label={`${twoColumns ? "One column" : "Two columns"} (C)`}
                 onclick={() => (twoColumns = !twoColumns)}
             >
                 <Columns2 strokeWidth={twoColumns ? 2 : 1} />
@@ -156,9 +162,16 @@
                         strokeWidth={1}
                     />{/if}
             </ToolbarButton>
-            <ToolbarButton label="Print this" onclick={() => window.print()}>
+            <ToolbarButton label="Print this (P)" onclick={() => window.print()}>
                 <Printer strokeWidth={1} />
             </ToolbarButton>
+
+            <ToolbarDivider />
+
+            <SongFormatSelector
+                options={formatOptions}
+                bind:value={selectedFormat}
+            />
         </div>
     </div>
 
