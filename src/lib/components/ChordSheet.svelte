@@ -22,6 +22,7 @@
     import ToolbarDivider from "./ToolbarDivider.svelte";
     import AutoScroll from "./AutoScroll.svelte";
     import WakeLock from "./WakeLock.svelte";
+    import Metronome from "./Metronome.svelte";
 
     // Esc leaves fullscreen, F toggles it, H toggles chords
     onMount(() => {
@@ -51,6 +52,8 @@
         transposedSemitones,
         sections = [],
         sequence = [],
+        bpm,
+        meter,
         showChords = $bindable(true),
         controls,
         extras,
@@ -62,6 +65,8 @@
         transposedSemitones: number;
         sections?: ArrangementSection[];
         sequence?: SequenceElement[];
+        bpm?: number;
+        meter?: string;
         showChords?: boolean;
         // song-specific toolbar items: controls stay visible on mobile, extras go behind "more"
         controls?: Snippet;
@@ -130,6 +135,10 @@
             <ToolbarDivider />
 
             <Transposer bind:value={transposedSemitones} />
+
+            <ToolbarDivider />
+
+            <Metronome {bpm} {meter} />
 
             <ToolbarDivider />
 
