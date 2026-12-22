@@ -140,6 +140,7 @@
         sequence={selectedArr?.sequence_full}
         bpm={selectedArr?.bpm}
         meter={selectedArr?.meter}
+        {originalKey}
         transposedSemitones={originalKey && selectKey?.starting_key
             ? getSemitoneDifference(originalKey, selectKey.starting_key)
             : 0}

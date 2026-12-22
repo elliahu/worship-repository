@@ -44,6 +44,12 @@
         playing = !playing;
     }
 
+    function onkeydown(e: KeyboardEvent) {
+        if (e.key.toLowerCase() !== "m" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+        toggle();
+    }
+
     // Look-ahead scheduler: timers are imprecise, so queue clicks on the audio clock ~100 ms ahead.
     $effect(() => {
         if (!playing || !ctx) return;
@@ -69,9 +75,11 @@
     });
 </script>
 
+<svelte:window {onkeydown} />
+
 <div class="flex items-center">
     <ToolbarButton
-        label={playing ? "Stop metronome" : "Start metronome"}
+        label={`${playing ? "Stop" : "Start"} metronome (M)`}
         onclick={toggle}
     >
         {#if playing}<Square strokeWidth={1} />{:else}<Play strokeWidth={1} />{/if}
